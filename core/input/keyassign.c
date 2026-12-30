@@ -26,6 +26,7 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
 #if CONFIG_DMR
 	[KEYFN_TIMESLOT] = ACT_TIMESLOT,
 #endif
+	[KEYFN_FAN] = ACT_FAN,
 };
 
 bool keyassign_allowed(uint8_t fn, bool hold)

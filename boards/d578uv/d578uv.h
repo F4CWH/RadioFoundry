@@ -60,6 +60,7 @@ int d578uv_chip_reg_bytes(uint8_t chip, uint8_t page, uint8_t reg, const uint8_t
 void d578uv_audio_off(void);		// the speaker amplifier muted and the audio gates shut, before the rail
 void d578uv_outputs_off(void);		// the shift register all off, for the standby (power_d578uv.c)
 bool d578uv_fan_on(void);		// the fan runs (chip 0's GPIO bit 1: transmitting or the PA hot)
+void d578uv_fan_set_mode(uint8_t mode);	// Settings > Advanced > Fan (hal_fan_mode_t): Off / Thermostatic / On
 extern const hal_temp_t d578uv_temp;
 uint8_t d578uv_pot_percent(uint32_t raw);	// a volume pot's ADC reading as 0..100 (power_d578uv.c)
 #if CONFIG_DMR

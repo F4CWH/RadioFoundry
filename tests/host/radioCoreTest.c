@@ -4038,6 +4038,16 @@ static void test_persist(void)
 	CHECK(ui_svc_setting_set(UI_SET_TIMESLOT, 1) && ui_svc_setting_get(UI_SET_TIMESLOT) == 1);
 #endif
 
+	// How the firmware drives the fan (Settings > Advanced > Fan, UI_SET_FAN_MODE): kept in fan_mode, read back after a
+	// reboot. 0 On (and an older record, the field 0), 1 Thermostatic, 2 Off; out of range falls back to On
+	CHECK(ui_svc_setting_get(UI_SET_FAN_MODE) == 0);
+	CHECK(ui_svc_setting_set(UI_SET_FAN_MODE, 2) && ui_svc_setting_get(UI_SET_FAN_MODE) == 2);
+	boot();
+	CHECK(ui_svc_setting_get(UI_SET_FAN_MODE) == 2);
+	CHECK(ui_svc_setting_set(UI_SET_FAN_MODE, 1) && ui_svc_setting_get(UI_SET_FAN_MODE) == 1);
+	CHECK(ui_svc_setting_set(UI_SET_FAN_MODE, 9) && ui_svc_setting_get(UI_SET_FAN_MODE) == 0);
+	CHECK(ui_svc_setting_set(UI_SET_FAN_MODE, 0));
+
 	// Power off: nothing to deregister, so the radio core is done at once
 	req(RREQ_POWER_OFF, 0);
 	run(50);

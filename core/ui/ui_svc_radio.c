@@ -297,6 +297,7 @@ uint32_t ui_svc_feat_radio(void)
 	       (radio_bcast_capable() ? UI_FEAT_BCAST : 0) | (CONFIG_POSITION && board_has_gps() ? UI_FEAT_GPS : 0) |
 	       (ref_trim_available() ? UI_FEAT_REF_TRIM : 0) |
 	       (speaker_out_available() != 0 ? UI_FEAT_SPEAKER_SELECT : 0) |
+	       (board.temp != NULL && board.temp->fan_set_mode != NULL ? UI_FEAT_FAN : 0) |
 #if CONFIG_P25
 	       (radio_p25_fits() ? UI_FEAT_P25 : 0) |
 #endif
@@ -549,6 +550,10 @@ void ui_svc_apply(uint8_t id, int32_t value)
 		radio_set_speaker_out(value != 0 ? SPK_OUT_HANDSET : 0u);
 		return;
 #endif
+	case UI_SET_FAN_MODE:		// how the board drives its fan (hal_temp_t.fan_set_mode); applied at once
+		if (board.temp != NULL && board.temp->fan_set_mode != NULL)
+			board.temp->fan_set_mode((uint8_t)value);
+		return;
 #if CONFIG_DMR
 	case UI_SET_TIMESLOT:		// the VFO default is saved in ui_svc_storage.c; apply it now as a timeslot-for-now
 		radio_req_dmr_timeslot(value == 2 ? 2u : 1u);

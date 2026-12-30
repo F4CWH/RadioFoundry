@@ -1133,18 +1133,48 @@ static void chip0_gpio(uint16_t mask, uint16_t val)
 }
 
 static bool fan_hot;		// the PA's temperature has reached the fan's on point (fan_poll)
+static uint8_t fan_mode = HAL_FAN_ON;	// Settings > Advanced > Fan (d578uv_fan_set_mode); 0 = On, the default
 
 // The fan's thresholds on the PA6 sensor's average of four readings: on from 0x3E0, off again at 0x364 and below
 #define FAN_HOT_ON		0x3E0u
 #define FAN_HOT_OFF		0x364u
 
-bool d578uv_fan_on(void)
+// The fan bit wanted when not keyed: Off never, otherwise by the PA temperature (Thermostatic and On both cool on heat)
+static uint16_t fan_bit_idle(void)
 {
-	return transmitting || fan_hot;
+	return (fan_mode != HAL_FAN_OFF && fan_hot) ? GPIO_FAN : 0;
 }
 
-// The radio task, with each status poll: the fan follows the temperature while receiving; while transmitting it
-// stays on (the key-up sets it)
+// The fan bit wanted now: On also forces the fan on while transmitting
+static uint16_t fan_bit(void)
+{
+	return (fan_mode == HAL_FAN_ON && transmitting) ? GPIO_FAN : fan_bit_idle();
+}
+
+bool d578uv_fan_on(void)
+{
+	return fan_bit() != 0;
+}
+
+// Drive the fan GPIO to what the mode wants now; the caller holds the bus, and the chips must be up
+static void fan_apply_locked(void)
+{
+	if (chips_ready) {
+		CHIP_GPIO(0, &chip_if, GPIO_FAN, fan_bit());
+	}
+}
+
+// Settings > Advanced > Fan (hal_temp_t.fan_set_mode): store the mode and apply it at once, keyed or not
+void d578uv_fan_set_mode(uint8_t m)
+{
+	fan_mode = m > HAL_FAN_OFF ? (uint8_t)HAL_FAN_ON : m;
+	uint32_t s = bus_lock();
+	fan_apply_locked();
+	bus_unlock(s);
+}
+
+// The radio task, with each status poll: track the PA temperature; while not keyed the fan follows it and the mode
+// (while transmitting the key-up set it)
 static void fan_poll(void)
 {
 	uint32_t sum = 0;
@@ -1158,8 +1188,8 @@ static void fan_poll(void)
 	}
 	fan_hot = hot;
 	uint32_t s = bus_lock();
-	if (chips_ready && !transmitting) {
-		CHIP_GPIO(0, &chip_if, GPIO_FAN, hot ? GPIO_FAN : 0);
+	if (!transmitting) {
+		fan_apply_locked();
 	}
 	bus_unlock(s);
 }
@@ -2425,7 +2455,7 @@ static void init(void)
 #if CONFIG_GPS
 	CHIP_GPIO(0, &chip_if, GPIO_GPS, gps_power ? GPIO_GPS : 0);
 #endif
-	CHIP_GPIO(0, &chip_if, GPIO_FAN, fan_hot ? GPIO_FAN : 0);
+	CHIP_GPIO(0, &chip_if, GPIO_FAN, fan_bit());
 	bus_unlock(s);
 	chip_off(1, c1);
 	chip_off(3, c3);
@@ -2514,7 +2544,7 @@ static bool dmr_tx(uint32_t hz, uint16_t dac)
 	superhet_tx_t job = { .hz = hz, .synth_hz = synth_hz(hz), .tone = SUPERHET_TONE_NONE, .digital = true, .wide = true };
 	a_tx_run(&job);
 	band_bits(hz);
-	chip0_gpio(GPIO_TX_UHF | GPIO_FAN | GPIO_MIC_MUTE, (hz > UHF_FROM_HZ ? GPIO_TX_UHF : 0) | GPIO_FAN);
+	chip0_gpio(GPIO_TX_UHF | GPIO_FAN | GPIO_MIC_MUTE, (hz > UHF_FROM_HZ ? GPIO_TX_UHF : 0) | fan_bit());
 	chip1_gpio(GPIO_B_RX_TAP, 0);
 	hal_delay_ms(10);
 	burst_arm(dac);
@@ -2638,7 +2668,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 #endif
 	band_bits(hz);
 	chip0_gpio(GPIO_TX_UHF | GPIO_FAN | GPIO_MIC_MUTE,
-		   (hz > UHF_FROM_HZ ? GPIO_TX_UHF : 0) | GPIO_FAN);	// the microphone live, as for DMR
+		   (hz > UHF_FROM_HZ ? GPIO_TX_UHF : 0) | fan_bit());	// the microphone live, as for DMR
 	chip1_gpio(GPIO_B_RX_TAP, 0);
 	hal_delay_ms(10);
 	mcu_dac_write(0, dac);
@@ -2872,7 +2902,7 @@ static void tx_off(void)
 	}
 	sr_set(0, SR_RX_AUDIO);
 	a_tx_end();
-	chip0_gpio(GPIO_TX_UHF | GPIO_FAN | GPIO_MIC_MUTE, GPIO_MIC_MUTE | (fan_hot ? GPIO_FAN : 0));
+	chip0_gpio(GPIO_TX_UHF | GPIO_FAN | GPIO_MIC_MUTE, GPIO_MIC_MUTE | fan_bit_idle());	// keyed still: the not-keyed bit
 	chip1_gpio(GPIO_B_RX_TAP, GPIO_B_RX_TAP);
 	chips_off();
 	transmitting = false;

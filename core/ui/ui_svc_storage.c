@@ -296,6 +296,10 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		return (ts & 3u) == 2u ? 2 : 1;
 	}
 #endif
+	case UI_SET_FAN_MODE: {
+		uint8_t m = SETTINGS_FIELD(fan_mode);	// hal_fan_mode_t: 0 On (the default), 1 Thermostatic, 2 Off
+		return m <= 2u ? (int32_t)m : 0;
+	}
 #if CONFIG_DUAL_WATCH
 	case UI_SET_DUAL_B: {
 		uint16_t dual_b = SETTINGS_FIELD(dual_b);
@@ -800,6 +804,11 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		settings_end(hal_millis());
 		return true;	// ui_svc_apply also applies it at once, live (radio_req_dmr_timeslot)
 #endif
+	case UI_SET_FAN_MODE:
+		st = settings_begin();
+		st->fan_mode = (uint8_t)(value >= 0 && value <= 2 ? value : 0);	// hal_fan_mode_t Off/Thermostatic/On, 0 = On
+		settings_end(hal_millis());
+		return true;	// ui_svc_apply also pushes it to the board at once (hal_temp_t.fan_set_mode)
 #if CONFIG_DUAL_WATCH
 	case UI_SET_DUAL_B:
 		st = settings_begin();

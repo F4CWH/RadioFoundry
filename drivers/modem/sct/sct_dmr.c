@@ -2161,15 +2161,18 @@ static bool x_play_begin(void)
 static void play_step(void);
 static void x_play_frame(const uint8_t ambe72[PLAY_FRAME_BYTES])
 {
-	if (!s.play_ring) {
-		// A loop-back play, or the DMR side's own call through the MCU: the chip takes each block as it comes
-		if (!s.play && !(s.vf == HAL_VF_CODEC && s.running && s.tx == TX_IDLE))
+	if (!s.play) {
+		// Not a play but the DMR side's own call through the MCU (a codec monitor): the chip takes each block as it
+		// comes, at the air rate
+		if (!(s.vf == HAL_VF_CODEC && s.running && s.tx == TX_IDLE))
 			return;
 		memcpy(&s.play_buf[s.play_n * PLAY_FRAME_BYTES], ambe72, PLAY_FRAME_BYTES);
 		if (++s.play_n == PLAY_FRAMES)
 			play_block(false);
 		return;
 	}
+	// A play, ring or loop-back: frames are held and paced out a block at a time (play_step), so the chip's two
+	// 80 ms buffers never starve on a mode that delivers faster than 80 ms a block (YSF's 5 frames each 100 ms)
 	if (s.play_closing)
 		return;
 	if (s.play_n == PLAY_Q) {	// the oldest goes
@@ -2221,12 +2224,14 @@ static void play_pad_block(void)
 	play_block(false);
 }
 
-// A ring play reads its blocks from two buffers in turn, and a block written over the one playing garbles both.
-// Frames are held and go one block per VF_BLOCK_MS, timed by the chip's report of each block it starts (play_sync).
-// The end drains what is held, padded with silence, then one silent block while the last one plays
+// The chip reads a play's blocks from two buffers in turn, and a block written over the one playing garbles both.
+// Frames are held and go one block per VF_BLOCK_MS. A ring play times that on the chip's report of each block it
+// starts (play_sync, which the fixed clock below only backstops); a loop-back play gets no such report, so the
+// VF_BLOCK_MS clock paces it alone. The end drains what is held, padded with silence, then one silent block while
+// the last one plays
 static void play_step(void)
 {
-	if (!s.play || !s.play_ring)
+	if (!s.play)
 		return;
 	if (!s.play_paced) {
 		if (s.play_n < PLAY_START && !(s.play_closing && s.play_n != 0)) {
@@ -2292,13 +2297,6 @@ static void x_play_end(void)
 {
 	if (!s.play || s.play_closing)
 		return;
-	if (!s.play_ring) {
-		s.play = false;
-		if (s.play_n != 0)
-			play_pad_block();
-		play_end_send();
-		return;
-	}
 	s.play_closing = true;
 	play_step();
 }

@@ -2063,6 +2063,8 @@ static void test_enter_leave(void)
 	memset(f, 0x11, sizeof(f));
 	m->play_frame(f);
 	m->play_end();
+	for (uint32_t ms = 6000; ms < 6300; ms++)	// a loop-back play drains on the clock, then leaves the chip
+		sct_dmr_poll(ms);
 	CHECK(leaves == 3);
 	enter_ok = false;
 	nsent = 0;

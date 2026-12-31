@@ -23,6 +23,10 @@ static const uint8_t fn_action[KEYFN_COUNT] = {
 #if CONFIG_YSF
 	[KEYFN_YSF_ROOMS] = ACT_YSF_ROOMS,
 #endif
+#if CONFIG_DMR
+	[KEYFN_TIMESLOT] = ACT_TIMESLOT,
+#endif
+	[KEYFN_FAN] = ACT_FAN,
 };
 
 bool keyassign_allowed(uint8_t fn, bool hold)
@@ -40,6 +44,11 @@ bool keyassign_allowed(uint8_t fn, bool hold)
 #endif
 #if !CONFIG_YSF
 	if (fn == KEYFN_YSF_ROOMS) {
+		return false;
+	}
+#endif
+#if !CONFIG_DMR
+	if (fn == KEYFN_TIMESLOT) {
 		return false;
 	}
 #endif

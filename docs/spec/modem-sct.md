@@ -484,8 +484,8 @@ while its DMR engine is stopped and the chip is booted; a DMR start ends a playb
 | Step | Packets |
 | --- | --- |
 | Begin | DMR: `CARRIER_READY` 0, `WORK_MODE` 00 00 00, `PROCESS_MODE` 2; then DMR: `WORK_MODE` 03 03 00 (the vocoder looped back on itself); then control: `VOCODER_IO_SET` 0x08 |
-| Frames | control: `CHAN_D` with 36 bytes, four frames (80 ms), sent as the fourth frame arrives (`play_blocks` counts them) |
-| End | a partial block padded with the silence frame and sent; control: `VOCODER_IO_SET` 0; DMR: `WORK_MODE` 00 00 00 |
+| Frames | control: `CHAN_D` with 36 bytes, four frames (80 ms), held and paced out a block at a time (`play_blocks` counts them; see below) |
+| End | the held frames drain, a short block padded with the silence frame, then one silent block; control: `VOCODER_IO_SET` 0; DMR: `WORK_MODE` 00 00 00 |
 
 In a ring session (section 8.2) the play leaves the chip's receive as it is, so the ring keeps the channel:
 
@@ -495,21 +495,29 @@ In a ring session (section 8.2) the play leaves the chip's receive as it is, so 
 | Frames | control: `CHAN_D` with 36 bytes and the same two MEMORY_RW writes (the chip clears both on its own events); the first block also writes MEMORY_RW 0x2A93, 0x2A96 and 0x36CE = 0 |
 | End | the held frames, padded with the silence frame, then one silent block; then as above, with MEMORY_RW 0xF006 = 0 and no work mode change while the ring runs |
 
-The chip plays a ring play's blocks from two buffers in turn, one each 80 ms, from the play's begin; a block written
-while its buffer plays garbles both blocks. The driver holds the frames (`PLAY_Q`, 16) and starts at 12 (`PLAY_START`,
-past one YSF burst of five), sends the first two blocks together, then one block 5 ms (`PLAY_SYNC_MS`) after each
-36-byte `CHAN_D` report the chip sends as it starts a block (the second report after the opening pair). A block short
-of frames is padded with silence (`play_late`); a frame past a full queue drops the oldest (`play_lost`). Checked on a
-radio: NXDN at 4800 and 9600 played clean speech, and a fixed 80 ms clock instead of the report gave garbled calls at
-4800, where the chip's delay in applying a block varies from call to call.
+The chip plays a play's blocks, loop-back or ring, from two buffers in turn, one each 80 ms, from the play's begin; a
+block written while its buffer plays garbles both blocks, and a buffer left unfed past its 80 ms starves. The driver
+holds the frames (`PLAY_Q`, 16) and starts at 12 (`PLAY_START`, past one YSF burst of five), sends the first two
+blocks together, then one block per 80 ms (`VF_BLOCK_MS`). A block short of frames is padded with silence
+(`play_late`); a frame past a full queue drops the oldest (`play_lost`).
+
+A ring play times each block 5 ms (`PLAY_SYNC_MS`) after the 36-byte `CHAN_D` report the chip sends as it starts a
+block (the second report after the opening pair). Checked on a radio: NXDN at 4800 and 9600 played clean speech, and
+a fixed 80 ms clock instead of the report gave garbled calls at 4800, where the chip's delay in applying a block
+varies from call to call. A loop-back play gets no such report, so the fixed 80 ms clock paces it alone. Pacing it
+this way, rather than sending each block as its fourth frame arrived, is what keeps a mode whose frames come faster
+than 80 ms a block from starving the chip: YSF delivers five frames every 100 ms, so block-per-burst sending left the
+blocks at the 100 ms air rate and the chip's two buffers starved about 20 ms in every 100, a 10 Hz tremble on the
+played voice. Checked on a radio: that tremble, on YSF through the loop-back, went away once the blocks left on the
+80 ms clock.
 
 0xF006 = 2 has the decoder take a frame every 20 ms; 0x3D61 holds the `VOCODER_IO_SET` value the decoder reads. A
 ring that starts during a loop-back play takes the play over the same way. Checked on a radio: NXDN at both rates
 decoded from the ring as well as with no play while the chip consumed every block.
 
 Checked on a radio: speech frames from a bench NXDN call played at the speaker, and the same call carrying silence
-frames left the speaker at its noise floor. Outside a ring session blocks go as the frames arrive, at the air rate,
-and the chip keeps them in order. The core opens the speaker path as for a played DMR call.
+frames left the speaker at its noise floor. The chip keeps the blocks in order. The core opens the speaker path as
+for a played DMR call.
 
 ### 7.2 Encoder to the MCU
 

@@ -2063,6 +2063,8 @@ static void test_enter_leave(void)
 	memset(f, 0x11, sizeof(f));
 	m->play_frame(f);
 	m->play_end();
+	for (uint32_t ms = 6000; ms < 6300; ms++)	// a loop-back play drains on the clock, then leaves the chip
+		sct_dmr_poll(ms);
 	CHECK(leaves == 3);
 	enter_ok = false;
 	nsent = 0;
@@ -5928,8 +5930,7 @@ static void test_play(void)
 	static const uint8_t loop[] = { SCT_F_WORK_MODE, 0x03, 0x03, 0x00 };
 	static const uint8_t io_in[] = { SCT_F_VOCODER_IO_SET, 0x08 }, io_off[] = { SCT_F_VOCODER_IO_SET, 0x00 };
 	static const uint8_t idle[] = { SCT_F_WORK_MODE, 0, 0, 0 };
-	static const uint8_t sil[9] = { 0xB9, 0xE8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2A, 0x6B };
-	uint8_t f[9], blk[2 + 36];
+	uint8_t f[9];
 	sct_dmr_stats_t st;
 
 	sct_dmr_init(&port);
@@ -5937,29 +5938,58 @@ static void test_play(void)
 	CHECK(m->play_begin != NULL && m->play_begin());
 	CHECK(nsent == 3 && pkt_is(0, SCT_TYPE_DMR, setup, sizeof(setup)) && pkt_is(1, SCT_TYPE_DMR, loop, sizeof(loop)) &&
 	      pkt_is(2, SCT_TYPE_CONTROL, io_in, sizeof(io_in)));
-	nsent = 0;
-	blk[0] = SCT_F_CHAN_D;
-	blk[1] = 36;
-	for (uint8_t i = 0; i < 6; i++) {
-		memset(f, 0x10 + i, sizeof(f));
-		m->play_frame(f);
-		if (i < 4)
-			memcpy(&blk[2 + 9 * i], f, 9);
-		CHECK(nsent == (i < 3 ? 0 : 1));
+
+	// Frames are held and paced, not sent at the air rate: a loop-back play releases blocks on the 80 ms
+	// (VF_BLOCK_MS) clock just as a ring play does, so the chip's two 80 ms buffers never starve on a mode that
+	// bursts faster, such as YSF's five frames each 100 ms (the 10 Hz wobble this cured). Feed at that rate and
+	// watch when the blocks leave
+	uint32_t t = 10000;
+	uint8_t seq = 0, want = 0;
+	uint32_t blocks = 0, last_ms = 0, steady_min = 1000, steady_max = 0;
+	bool in_order = true, early = false;
+
+	for (uint32_t ms = 0; ms < 2000; ms++) {
+		nsent = 0;
+		sct_dmr_poll(t + ms);
+		if (ms % 100 == 0)
+			for (uint8_t i = 0; i < 5; i++) {
+				memset(f, seq++, sizeof(f));
+				m->play_frame(f);
+			}
+		for (uint8_t k = 0; k < nsent; k++) {
+			uint8_t n;
+			const uint8_t *d = sent_field(k, SCT_F_CHAN_D, &n);
+
+			if (d == NULL || n != 36)	// a full four-frame block (no ring words on a loop-back play)
+				continue;
+			if (seq < 12)			// PLAY_START: no block before that many frames are held
+				early = true;
+			for (uint8_t i = 0; i < 4; i++)
+				in_order = in_order && d[9 * i] == want++;
+			if (blocks >= 3) {		// past the opening pair and its wider first gap
+				uint32_t gap = ms - last_ms;
+
+				if (gap < steady_min)
+					steady_min = gap;
+				if (gap > steady_max)
+					steady_max = gap;
+			}
+			last_ms = ms;
+			blocks++;
+		}
 	}
-	CHECK(pkt_is(0, SCT_TYPE_CONTROL, blk, sizeof(blk)));
-	nsent = 0;
-	m->play_end();
-	memset(&blk[2], 0x14, 9);
-	memset(&blk[11], 0x15, 9);
-	memcpy(&blk[20], sil, 9);
-	memcpy(&blk[29], sil, 9);
-	CHECK(nsent == 3 && pkt_is(0, SCT_TYPE_CONTROL, blk, sizeof(blk)) &&
-	      pkt_is(1, SCT_TYPE_CONTROL, io_off, sizeof(io_off)) && pkt_is(2, SCT_TYPE_DMR, idle, sizeof(idle)));
+	// A steady 80 ms cadence, never the ~100 ms starvation gap the wobble came from, every frame in order, no block
+	// run short (play_late) and none dropped (play_lost)
 	sct_dmr_get_stats(&st);
-	CHECK(st.play_blocks == 2);
+	CHECK(in_order && !early && blocks >= 21 && steady_min == 80 && steady_max == 80 &&
+	      st.play_late == 0 && st.play_lost == 0);
+
+	m->play_end();			// the held frames drain on the same clock, then the play ends
+	for (uint32_t ms = 2000; ms < 2400; ms++)
+		sct_dmr_poll(t + ms);
+	CHECK(!sct_dmr_playing());
 	nsent = 0;
-	m->play_frame(f);	// ended: nothing more goes
+	m->play_frame(f);		// ended: nothing more goes
 	m->play_end();
 	CHECK(nsent == 0);
 
@@ -6869,14 +6899,18 @@ static void test_play_ring(void)
 		sct_dmr_poll(t + ms);
 	sct_dmr_get_stats(&st);
 	CHECK(!sct_dmr_playing() && st.play_lost == 0 && st.play_late == 0);
-	// A later loop-back play's blocks carry no ring words
+	// A later loop-back play's blocks carry no ring words, and are paced on the 80 ms clock (no chip report)
 	CHECK(sct_dmr_raw_rx(false, 0));
 	CHECK(m->play_begin());
 	nsent = 0;
-	for (uint8_t i = 0; i < 4; i++)
+	for (uint8_t i = 0; i < 12; i++)	// PLAY_START frames held, then the opening pair goes on the next poll
 		m->play_frame(f);
-	CHECK(nsent == 1 && sent[0].pkt[4] == 38 && sent[0].pkt[6] == SCT_F_CHAN_D);
+	sct_dmr_poll(10400);
+	CHECK(nsent >= 1 && sent[0].pkt[4] == 38 && sent[0].pkt[6] == SCT_F_CHAN_D);
 	m->play_end();
+	for (uint32_t ms = 10400; ms < 10800; ms++)
+		sct_dmr_poll(ms);
+	CHECK(!sct_dmr_playing());
 	CHECK(sct_dmr_raw_rx(true, 2));
 	// The ring stopped first: the play's end leaves the chip idle
 	CHECK(m->play_begin());

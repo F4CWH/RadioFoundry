@@ -101,6 +101,17 @@ static void test_allowed(void)
 	CHECK(KEYFN_TONE_BURST == 18);
 	CHECK(keyassign_allowed(KEYFN_TONE_BURST, false) && !keyassign_allowed(KEYFN_TONE_BURST, true));
 	CHECK(!keyassign_allowed(KEYFN_COUNT, false));
+#if CONFIG_DMR
+	// Timeslot works as a press and as a long press, and sends the timeslot action
+	CHECK(keyassign_allowed(KEYFN_TIMESLOT, false) && keyassign_allowed(KEYFN_TIMESLOT, true));
+	CHECK(keyassign_action(KEYFN_TIMESLOT) == ACT_TIMESLOT);
+#else
+	CHECK(!keyassign_allowed(KEYFN_TIMESLOT, false) && !keyassign_allowed(KEYFN_TIMESLOT, true));
+#endif
+	// Fan works as a press and as a long press, and sends the fan action (offered on every board; the handler says
+	// "No fan" where there is none)
+	CHECK(keyassign_allowed(KEYFN_FAN, false) && keyassign_allowed(KEYFN_FAN, true));
+	CHECK(keyassign_action(KEYFN_FAN) == ACT_FAN);
 	// Emergency on a press would go off by accident; monitor on a long press can't be held
 	keyassign_set(s, 0, false, KEYFN_EMERGENCY);
 	keyassign_set(s, 0, true, KEYFN_MONITOR);

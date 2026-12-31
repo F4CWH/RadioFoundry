@@ -157,6 +157,7 @@ const hal_temp_t d578uv_temp = {
 	.sensors = temp_sensors,
 	.count = sizeof(temp_sensors) / sizeof(temp_sensors[0]),
 	.fan_on = d578uv_fan_on,
+	.fan_set_mode = d578uv_fan_set_mode,
 };
 
 const hal_power_t d578uv_power = {

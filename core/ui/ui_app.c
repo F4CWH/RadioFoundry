@@ -2517,7 +2517,43 @@ void ui_app_key(const input_event_t *ev)
 			ui_toast(ui_st.label_first ? TR(SET_LABEL_TG_NAME_FIRST, "Talkgroup name first") :
 				TR(HOME_TOAST_TG_NUMBER_FIRST, "Talkgroup number first"));
 			return;
+		case ACT_TIMESLOT: {
+			// Flip TS1 / TS2 for now, as quick tile Timeslot does; a press and a long press do the same
+			uint8_t ts = view->dmr.ts ? view->dmr.ts : view->ch.timeslot;
+#if CONFIG_SFR
+			if (sfrRoleIsUser(view->dmr.sfr_role)) {
+				ui_toast(TR(QUICK_WHY_TIMESLOT_SFR, "The SFR role sets the timeslot"));
+				return;
+			}
 #endif
+			if (ui_svc_dmr_timeslot(ts == 2 ? 1 : 2))
+				ui_toast(view->vfo ? (ts == 2 ? TR(QUICK_TOAST_TIMESLOT_1, "Timeslot 1") :
+					TR(QUICK_TOAST_TIMESLOT_2, "Timeslot 2")) :
+					ts == 2 ? TR(QUICK_TOAST_TIMESLOT_1_FOR_NOW, "Timeslot 1 for now") :
+						TR(QUICK_TOAST_TIMESLOT_2_FOR_NOW, "Timeslot 2 for now"));
+			return;
+		}
+#endif
+		case ACT_FAN: {
+			// The fan mode, On / Thermostatic / Off in turn (Settings > Advanced > Fan); press and long press alike
+			static char fan_toast[40];	// ui_toast keeps the pointer, so it outlives the stack
+			if (!(ui_svc_features() & UI_FEAT_FAN)) {
+				ui_toast(TR(HOME_TOAST_NO_FAN, "No fan"));
+				return;
+			}
+			int32_t next = ui_svc_setting_get(UI_SET_FAN_MODE);
+			next = next >= 2 ? 0 : next + 1;	// 0 On, 1 Thermostatic, 2 Off
+			ui_svc_setting_set(UI_SET_FAN_MODE, next);
+			ui_svc_apply(UI_SET_FAN_MODE, next);
+			sbuf_t b;
+			sb_init(&b, fan_toast, sizeof fan_toast);
+			sb_str(&b, TR(SET_LABEL_FAN, "Fan"));
+			sb_str(&b, ": ");
+			sb_str(&b, next == 2 ? TR(VALUE_OFF, "Off") :
+				next == 1 ? TR(SET_VALUE_FAN_THERMOSTATIC, "Thermostatic") : TR(VALUE_ON, "On"));
+			ui_toast(fan_toast);
+			return;
+		}
 		case ACT_VOLUME:
 			if (!(ui_svc_features() & UI_FEAT_VOLUME))
 				ui_toast(TR(HOME_TOAST_VOLUME_USE_KNOB, "Volume: use the knob"));

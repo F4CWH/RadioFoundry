@@ -26,6 +26,16 @@ reports.
 
 `hal_temp_t.fan_on` (optional) says whether the fan the firmware drives runs now.
 
+`hal_temp_t.fan_set_mode` (optional) lets the user choose how the fan is driven, a `hal_fan_mode_t`:
+
+| Mode | The fan runs |
+| --- | --- |
+| On (0, the default) | while transmitting, and thermostatically — by the PA temperature — the rest of the time |
+| Thermostatic | by the PA temperature only, transmitting or not; no transmit force |
+| Off | never, including while transmitting (so the PA gets no fan cooling) |
+
+A board with the hook reports `UI_FEAT_FAN`, which puts a **Fan** row in Settings > Advanced ([17-settings.md](../user/17-settings.md)); a board without it shows no row. The mode is saved (`settings_t.fan_mode`) and applied at once, so an older record, with the field 0, keeps the long-standing On behavior. The core pushes the saved mode to the board at startup and on each change; the board holds the mode and drives the fan GPIO from it.
+
 ## 2. Readings
 
 `temp_read` gives each sensor's kind, its mV (when it has `read_mv`) and its temperature (from `read_dc`, else from

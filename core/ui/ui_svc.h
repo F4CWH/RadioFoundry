@@ -58,7 +58,8 @@ extern radio_view_t ui_svc_view;
 #define UI_FEAT_P25		(1u << 22)	// P25 on this board (CONFIG_P25, radio_p25_fits): the VFO's mode tile offers it
 #define UI_FEAT_NXDN		(1u << 23)	// NXDN on this board (CONFIG_NXDN, radio_nxdn_fits): the same
 #define UI_FEAT_SPEAKER_SELECT	(1u << 24)	// a speaker besides the radio's own (speaker_out_available): its Sound row
-#define UI_FEAT_YSF		(1u << 25)	// YSF on this board (CONFIG_YSF, radio_ysf_fits): the same
+#define UI_FEAT_FAN		(1u << 26)	// a fan the firmware drives whose mode can be set (hal_temp_t.fan_set_mode)
+#define UI_FEAT_YSF		(1u << 25)	// YSF on this board (CONFIG_YSF, radio_ysf_fits): thesame
 uint32_t ui_svc_features(void);
 // The parts of it each package reports (ui_svc_features ORs them): dmr-voice / radio core, dmr-data, storage-cps,
 // radio-features
@@ -524,6 +525,13 @@ typedef enum {
 	// The fixed position's altitude in meters, POSITION_ALT_NONE = not set (Settings > Location > Fixed position;
 	// position_cfg_t.fix_alt_m). Satellite passes need it
 	UI_SET_POS_FIXED_ALT,
+	// The VFO's DMR timeslot, 1 or 2 (Settings > Talk & listen and a side key, CONFIG_DMR; settings_t.vfo_ts). The
+	// slot a VFO DMR call transmits and listens on; applied at once as a timeslot-for-now (radio_req_dmr_timeslot).
+	// A channel keeps its own timeslot (the channel editor); digital monitor still hears both slots
+	UI_SET_TIMESLOT,
+	// How the firmware drives the fan, a hal_fan_mode_t (Settings > Advanced > Fan, UI_FEAT_FAN; settings_t.fan_mode).
+	// Off / Thermostatic / On, 0 = On, the default. Applied at once through hal_temp_t.fan_set_mode
+	UI_SET_FAN_MODE,
 	UI_SET_COUNT
 } ui_setting_t;
 

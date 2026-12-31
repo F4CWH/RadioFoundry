@@ -94,7 +94,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "未设置"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_app.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "关"
@@ -745,6 +745,26 @@ msgid "Talkgroup number first"
 msgstr "通话组号码在前"
 
 #: core/ui/ui_app.c
+msgctxt "HOME_TOAST_NO_FAN"
+msgid "No fan"
+msgstr "无风机"
+
+#: core/ui/ui_app.c core/ui/ui_menus.c
+msgctxt "SET_LABEL_FAN"
+msgid "Fan"
+msgstr "风机"
+
+#: core/ui/ui_app.c core/ui/ui_menus.c
+msgctxt "SET_VALUE_FAN_THERMOSTATIC"
+msgid "Thermostatic"
+msgstr "感温"
+
+#: core/ui/ui_app.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "VALUE_ON"
+msgid "On"
+msgstr "开"
+
+#: core/ui/ui_app.c
 msgctxt "HOME_TOAST_VOLUME_USE_KNOB"
 msgid "Volume: use the knob"
 msgstr "音量：请用旋钮"
@@ -1018,11 +1038,6 @@ msgstr "APRS静音"
 msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "USB NMEA"
-
-#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_screens.c
-msgctxt "VALUE_ON"
-msgid "On"
-msgstr "开"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_VALUE_AS_CHANNEL"

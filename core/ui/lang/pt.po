@@ -92,7 +92,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "não definido"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_app.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "Não"
@@ -743,6 +743,26 @@ msgid "Talkgroup number first"
 msgstr "Número do TG primeiro"
 
 #: core/ui/ui_app.c
+msgctxt "HOME_TOAST_NO_FAN"
+msgid "No fan"
+msgstr "Sem ventoinha"
+
+#: core/ui/ui_app.c core/ui/ui_menus.c
+msgctxt "SET_LABEL_FAN"
+msgid "Fan"
+msgstr "Ventoinha"
+
+#: core/ui/ui_app.c core/ui/ui_menus.c
+msgctxt "SET_VALUE_FAN_THERMOSTATIC"
+msgid "Thermostatic"
+msgstr "Termostático"
+
+#: core/ui/ui_app.c core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "VALUE_ON"
+msgid "On"
+msgstr "Sim"
+
+#: core/ui/ui_app.c
 msgctxt "HOME_TOAST_VOLUME_USE_KNOB"
 msgid "Volume: use the knob"
 msgstr "Volume: use o botão"
@@ -1016,11 +1036,6 @@ msgstr "Silenciar APRS"
 msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA por USB"
-
-#: core/ui/ui_aprs.c core/ui/ui_bt.c core/ui/ui_menus.c core/ui/ui_screens.c
-msgctxt "VALUE_ON"
-msgid "On"
-msgstr "Sim"
 
 #: core/ui/ui_aprs.c
 msgctxt "APRS_VALUE_AS_CHANNEL"

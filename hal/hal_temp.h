@@ -37,11 +37,23 @@ typedef struct {
 	uint8_t curve_len;
 } hal_temp_sensor_t;
 
+// How the firmware drives the fan (Settings > Advanced > Fan). Nested: ON is THERMOSTATIC plus the transmit force.
+// 0 is the default, so a board that never learns a mode, and an older settings record, keep ON (the long-standing
+// behavior)
+typedef enum {
+	HAL_FAN_ON = 0,		// on while transmitting, and thermostatic by temperature the rest of the time
+	HAL_FAN_THERMOSTATIC,	// by temperature only: on when the PA is hot, transmitting or not; no transmit force
+	HAL_FAN_OFF,		// never (no PA cooling, including while transmitting)
+} hal_fan_mode_t;
+
 typedef struct {
 	const hal_temp_sensor_t *sensors;
 	uint8_t count;
 	// Optional (NULL: no fan the firmware drives): whether the fan runs now
 	bool (*fan_on)(void);
+	// Optional (NULL: the fan mode can't be set, so Settings hides the row): set how the fan is driven, a
+	// hal_fan_mode_t. Applied at once; the core calls it at boot with the saved mode and on each change
+	void (*fan_set_mode)(uint8_t mode);
 } hal_temp_t;
 
 #endif
